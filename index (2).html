@@ -1,0 +1,478 @@
+# Buscaminas Floral — Código Completo Ordenado y Corregido
+
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buscaminas Floral</title>
+
+<style>
+    body{
+        margin:0;
+        background:linear-gradient(180deg,#120014,#1d0022,#000);
+        color:white;
+        font-family:Verdana, Geneva, Tahoma, sans-serif;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        min-height:100vh;
+    }
+
+    h1{
+        margin-top:15px;
+        color:#ff66c4;
+        text-shadow:0 0 10px #ff00aa;
+        font-size:42px;
+    }
+
+    .panel{
+        display:flex;
+        gap:25px;
+        margin:15px;
+        padding:12px 20px;
+        background:rgba(255,255,255,0.08);
+        border:2px solid #ff4db8;
+        border-radius:15px;
+        box-shadow:0 0 15px #ff0088;
+        font-size:18px;
+    }
+
+    #board{
+        display:grid;
+        grid-template-columns:repeat(20, 32px);
+        grid-template-rows:repeat(20, 32px);
+        gap:2px;
+        background:#240028;
+        padding:10px;
+        border-radius:20px;
+        box-shadow:0 0 30px #ff00cc;
+        margin-bottom:20px;
+    }
+
+    .cell{
+        width:32px;
+        height:32px;
+        background:#3a003f;
+        border:1px solid #5a005f;
+        display:flex;
+        justify-content:center;
+        align-items:center;
+        cursor:pointer;
+        user-select:none;
+        font-weight:bold;
+        font-size:16px;
+        transition:0.2s;
+    }
+
+    .cell:hover{
+        background:#5d0066;
+    }
+
+    .revealed{
+        background:#1c1c1c;
+        border:1px solid #444;
+    }
+
+    .mine{
+        background:#ff0055;
+        animation:explode 0.4s infinite alternate;
+    }
+
+    @keyframes explode{
+        from{
+            transform:scale(1);
+            box-shadow:0 0 5px red;
+        }
+        to{
+            transform:scale(1.1);
+            box-shadow:0 0 20px #ff66aa;
+        }
+    }
+
+    .flag{
+        background:#52004f;
+    }
+
+    .message{
+        font-size:28px;
+        margin-bottom:20px;
+        color:#ff77d9;
+        text-shadow:0 0 10px #ff00cc;
+    }
+
+    button{
+        padding:10px 20px;
+        margin-bottom:20px;
+        border:none;
+        border-radius:10px;
+        background:#ff008c;
+        color:white;
+        font-size:18px;
+        cursor:pointer;
+        box-shadow:0 0 10px #ff00aa;
+    }
+
+    button:hover{
+        background:#ff33aa;
+    }
+</style>
+</head>
+<body>
+
+<h1>🌸 Buscaminas Floral 🌸</h1>
+
+<div class="panel">
+    <div>⏱ Tiempo: <span id="timer">0</span>s</div>
+    <div>🌺 Bombas: <span id="bombs">50</span></div>
+    <div>🚩 Banderas: <span id="flags">0</span></div>
+</div>
+
+<div id="board"></div>
+
+<div class="message" id="message"></div>
+
+<button onclick="restartGame()">🔄 Reiniciar</button>
+
+<script>
+const board = document.getElementById("board");
+const timerText = document.getElementById("timer");
+const flagsText = document.getElementById("flags");
+const message = document.getElementById("message");
+
+const size = 20;
+const minesCount = 50;
+
+let cells = [];
+let revealedCount = 0;
+let flags = 0;
+let gameOver = false;
+let seconds = 0;
+let timer;
+
+function startTimer(){
+    timer = setInterval(() => {
+        seconds++;
+        timerText.textContent = seconds;
+    },1000);
+}
+
+function createBoard(){
+
+    board.innerHTML = "";
+    cells = [];
+    revealedCount = 0;
+    flags = 0;
+    seconds = 0;
+    gameOver = false;
+
+    timerText.textContent = 0;
+    flagsText.textContent = 0;
+    message.innerHTML = "";
+
+    clearInterval(timer);
+    startTimer();
+
+    for(let row=0; row<size; row++){
+
+        cells[row] = [];
+
+        for(let col=0; col<size; col++){
+
+            const cell = document.createElement("div");
+            cell.classList.add("cell");
+
+            const data = {
+                row,
+                col,
+                mine:false,
+                revealed:false,
+                flag:false,
+                element:cell,
+                number:0
+            };
+
+            cell.addEventListener("click", () => revealCell(row,col));
+
+            cell.addEventListener("contextmenu", (e)=>{
+                e.preventDefault();
+                toggleFlag(row,col);
+            });
+
+            board.appendChild(cell);
+            cells[row][col] = data;
+        }
+    }
+
+    placeMines();
+    calculateNumbers();
+}
+
+function placeMines(){
+    let placed = 0;
+
+    while(placed < minesCount){
+
+        let row = Math.floor(Math.random()*size);
+        let col = Math.floor(Math.random()*size);
+
+        if(!cells[row][col].mine){
+            cells[row][col].mine = true;
+            placed++;
+        }
+    }
+}
+
+function calculateNumbers(){
+
+    for(let row=0; row<size; row++){
+
+        for(let col=0; col<size; col++){
+
+            if(cells[row][col].mine) continue;
+
+            let count = 0;
+
+            for(let i=-1; i<=1; i++){
+
+                for(let j=-1; j<=1; j++){
+
+                    let nr = row+i;
+                    let nc = col+j;
+
+                    if(nr>=0 && nr<size && nc>=0 && nc<size){
+
+                        if(cells[nr][nc].mine){
+                            count++;
+                        }
+                    }
+                }
+            }
+
+            cells[row][col].number = count;
+        }
+    }
+}
+
+function revealCell(row,col){
+
+    const cell = cells[row][col];
+
+    if(gameOver || cell.revealed || cell.flag) return;
+
+    cell.revealed = true;
+    cell.element.classList.add("revealed");
+
+    if(cell.mine){
+
+        cell.element.classList.add("mine");
+        cell.element.innerHTML = "🌸";
+
+        endGame(false);
+        return;
+    }
+
+    revealedCount++;
+
+    if(cell.number > 0){
+
+        cell.element.textContent = cell.number;
+
+        const colors = [
+            "",
+            "#00e5ff",
+            "#00ff88",
+            "#ffd000",
+            "#ff8800",
+            "#ff0055",
+            "#ff00ff",
+            "#ffffff",
+            "#ff99cc"
+        ];
+
+        cell.element.style.color = colors[cell.number];
+
+    }else{
+
+        for(let i=-1; i<=1; i++){
+
+            for(let j=-1; j<=1; j++){
+
+                let nr = row+i;
+                let nc = col+j;
+
+                if(nr>=0 && nr<size && nc>=0 && nc<size){
+                    revealCell(nr,nc);
+                }
+            }
+        }
+    }
+
+    checkWin();
+}
+
+function toggleFlag(row,col){
+
+    const cell = cells[row][col];
+
+    if(gameOver || cell.revealed) return;
+
+    cell.flag = !cell.flag;
+
+    if(cell.flag){
+        cell.element.innerHTML = "🚩";
+        cell.element.classList.add("flag");
+        flags++;
+    }else{
+        cell.element.innerHTML = "";
+        cell.element.classList.remove("flag");
+        flags--;
+    }
+
+    flagsText.textContent = flags;
+}
+
+function endGame(win){
+
+    gameOver = true;
+    clearInterval(timer);
+
+    for(let row=0; row<size; row++){
+
+        for(let col=0; col<size; col++){
+
+            let cell = cells[row][col];
+
+            if(cell.mine){
+                cell.element.innerHTML = "🌸";
+                cell.element.classList.add("mine");
+            }
+        }
+    }
+
+    if(win){
+
+        const phrases = [
+            "🌺 El jardín oscuro floreció contigo 🌺",
+            "🖤 Has dominado el Buscaminas Floral 🖤",
+            "🌸 Las flores explosivas te respetan 🌸",
+            "✨ Victoria gótica conseguida ✨"
+        ];
+
+        message.textContent =
+        phrases[Math.floor(Math.random()*phrases.length)];
+
+    }else{
+
+        let foundBombs = 0;
+
+        for(let row=0; row<size; row++){
+
+            for(let col=0; col<size; col++){
+
+                let cell = cells[row][col];
+
+                if(cell.mine && cell.flag){
+                    foundBombs++;
+                }
+            }
+        }
+
+        message.innerHTML = `
+
+        <div style="
+            background:#ffc0e8;
+            padding:25px;
+            border-radius:20px;
+            border:3px solid #ff4db8;
+            box-shadow:0 0 25px #ff66cc;
+            text-align:center;
+            color:#4a0033;
+            width:340px;
+        ">
+
+            <h2 style="
+                color:#d1006f;
+                text-shadow:0 0 8px #ff99cc;
+                margin-bottom:20px;
+            ">
+                💀 Una flor explotó 💀
+            </h2>
+
+            <table style="
+                width:100%;
+                border-collapse:collapse;
+                background:white;
+                border-radius:12px;
+                overflow:hidden;
+            ">
+
+                <tr style="background:#ff99d6;color:#4a0033;">
+                    <th style="padding:12px;border:1px solid #ff66b2;">
+                        Estadística
+                    </th>
+
+                    <th style="padding:12px;border:1px solid #ff66b2;">
+                        Valor
+                    </th>
+                </tr>
+
+                <tr>
+                    <td style="padding:10px;border:1px solid #ff99cc;">
+                        💣 Bombas encontradas
+                    </td>
+
+                    <td style="padding:10px;border:1px solid #ff99cc;">
+                        ${foundBombs}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td style="padding:10px;border:1px solid #ff99cc;">
+                        ⏱ Tiempo jugado
+                    </td>
+
+                    <td style="padding:10px;border:1px solid #ff99cc;">
+                        ${seconds} segundos
+                    </td>
+                </tr>
+
+            </table>
+
+            <button onclick="restartGame()" style="
+                margin-top:20px;
+                padding:12px 25px;
+                border:none;
+                border-radius:12px;
+                background:#ff4db8;
+                color:white;
+                font-size:18px;
+                cursor:pointer;
+                box-shadow:0 0 10px #ff66cc;
+            ">
+                🔄 Reiniciar Juego
+            </button>
+
+        </div>
+        `;
+    }
+}
+
+function checkWin(){
+
+    if(revealedCount === (size*size)-minesCount){
+        endGame(true);
+    }
+}
+
+function restartGame(){
+    createBoard();
+}
+
+createBoard();
+</script>
+
+</body>
+</html>
+```
